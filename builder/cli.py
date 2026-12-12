@@ -9,7 +9,7 @@ import sys
 import urllib.request
 import zipfile
 from .common import ROOT, run, sha, write_json
-from .inputs import inspect, resolve_input
+from .inputs import inspect, profiles, resolve_input
 
 ROSLYN_URL = 'https://api.nuget.org/v3-flatcontainer/microsoft.net.compilers.toolset/4.8.0/microsoft.net.compilers.toolset.4.8.0.nupkg'
 ROSLYN_SHA = '37333f4f1e2ce55e621355d6da651dc23d4cb5f94a8f76b9478816e87f110ad9'
@@ -106,28 +106,39 @@ def build(args):
     converter = ROOT / 'profiles' / key / 'converter'
     app = work / 'Game.app'
     csc = args.csc_directory.expanduser().resolve() if args.csc_directory else None
-    if key == 'hollow-knight' and not csc:
+    if profile['input_bridge'] and not csc:
         csc = fetch_tools(args.tool_cache.expanduser().resolve())
     step('convert', lambda: run([sys.executable, converter / 'tools/convert_app.py', source, app,
                                  profile['bundle_id'], '--no-controller-replay', '--no-metal-hud'],
                                 log=work / 'conversion.log'))
     from .imports import alias
     def imports():
-        rows = [alias(app / 'Mac/Contents/Frameworks/libmonobdwgc-2.0.dylib', b'_mmap\0', b'_smmp\0')]
-        if key == 'silksong':
-            rows.append(alias(app / 'Mac/Contents/Frameworks/libmonobdwgc-2.0.dylib', b'_sigaction\0', b'_SKsigactX\0'))
-        else:
-            rows.append(alias(app / 'Mac/Contents/Frameworks/UnityPlayer.dylib', b'_dlsym\0', b'_HKsym\0'))
+        rows = [alias(app / 'Mac/Contents' / rel, old.encode() + b'\0', new.encode() + b'\0')
+                for rel, old, new in profile['import_aliases']]
         write_json(work / 'import-aliases.json', rows)
     step('import aliases', imports)
+    def store_plugins():
+        # Store SDKs cannot load on iOS. Leaving them out makes the game's own plugin
+        # probe choose "no online subsystem" instead of failing during platform setup.
+        removed = []
+        for name in profile.get('omit_plugins', []):
+            target = app / 'Mac/Contents/PlugIns' / name
+            if target.is_dir():
+                shutil.rmtree(target)
+                removed.append(name)
+            elif target.is_file():
+                target.unlink()
+                removed.append(name)
+        write_json(work / 'omitted-plugins.json', removed)
+    step('omit store plugins', store_plugins)
     from .aot import build as build_aot
     step('native companions', lambda: build_aot(app, source, work, profile, csc, args.jobs))
     from .compression import compress
-    step('lossless compression', lambda: compress(app / 'Mac/Contents/Resources/Data', key, work / 'compression-report.json'))
+    step('lossless compression', lambda: compress(app / 'Mac/Contents/Resources/Data', profile, work / 'compression-report.json'))
     def configure():
         controls = app / 'SilksongControls'
         controls.mkdir(exist_ok=True)
-        for p in (ROOT / 'assets' / key).glob('*.png'):
+        for p in [*(ROOT / 'assets' / profile['family']).glob('*.png'), *(ROOT / 'assets' / profile['family']).glob('*.jpg')]:
             shutil.copy2(p, controls / p.name)
         if args.controls:
             for p in args.controls.glob('*.png'):
@@ -148,7 +159,7 @@ def build(args):
                 raise RuntimeError('Original managed assembly changed: ' + name)
     step('controls and metadata', configure)
     from .package import package
-    destination = args.output.expanduser().resolve() if args.output else work / f'{key}-{profile["version"]}-Unsigned.ipa'
+    destination = args.output.expanduser().resolve() if args.output else work / f'{profile["family"]}-{profile["version"]}-Unsigned.ipa'
     destination.parent.mkdir(parents=True, exist_ok=True)
     # Repackage on demand even when the build steps were already complete.
     result = package(app, destination)
@@ -168,7 +179,7 @@ def main():
     command = sub.add_parser('build')
     command.add_argument('--input', required=True, type=Path)
     command.add_argument('--work', required=True, type=Path)
-    command.add_argument('--game', choices=['hollow-knight', 'silksong'])
+    command.add_argument('--game', choices=profiles())
     command.add_argument('--output', type=Path)
     command.add_argument('--icon', type=Path)
     command.add_argument('--controls', type=Path, help='Optional folder of your own control PNGs')

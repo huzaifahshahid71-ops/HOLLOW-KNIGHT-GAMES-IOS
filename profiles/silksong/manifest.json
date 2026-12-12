@@ -5,6 +5,24 @@
   "title": "Hollow Knight Silksong",
   "executable": "Hollow Knight Silksong",
   "bundle_id": "com.example.silksongport",
+  "family": "silksong",
+  "unity_short": "6000.0.50f1",
+  "compression": "bundles",
+  "input_bridge": false,
+  "type_bridge": true,
+  "mscorlib_extra_flags": ",ngsharedvt-trampolines=32768,nftnptr-arg-trampolines=8192",
+  "import_aliases": [
+    [
+      "Frameworks/libmonobdwgc-2.0.dylib",
+      "_mmap",
+      "_smmp"
+    ],
+    [
+      "Frameworks/libmonobdwgc-2.0.dylib",
+      "_sigaction",
+      "_SKsigactX"
+    ]
+  ],
   "managed_sha256": {
     "Accessibility.dll": "4418f0170e90547ffd78d114e43696d79d5343b3f98baa8df90bfa90d2882459",
     "Assembly-CSharp-firstpass.dll": "5acb5903789822f9749499151d7bf9f686258288a8d5b3a9d150dac1784d9c5e",

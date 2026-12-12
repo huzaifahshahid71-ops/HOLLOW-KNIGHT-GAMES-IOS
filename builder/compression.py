@@ -93,10 +93,10 @@ def pack_flat(data):
             'all_nodes_sha256_identical': True, 'format': 'UnityFS LZ4HC12 / 128 KiB'}
 
 
-def repack_bundle(path):
+def repack_bundle(path, unity='6000.0.50f1'):
     import UnityPy
     from UnityPy.streams import EndianBinaryReader
-    UnityPy.config.FALLBACK_UNITY_VERSION = '6000.0.50f1'
+    UnityPy.config.FALLBACK_UNITY_VERSION = unity
     bundle = next(iter(UnityPy.load(str(path)).files.values()))
     original = {}
     for name, node in list(bundle.files.items()):
@@ -118,16 +118,16 @@ def repack_bundle(path):
             'all_nodes_sha256_identical': True}
 
 
-def compress(data, key, report):
-    if key == 'hollow-knight':
+def compress(data, profile, report):
+    if profile['compression'] == 'flat':
         result = pack_flat(data)
     else:
         rows = []
         bundles = sorted((data / 'StreamingAssets').rglob('*.bundle'))
         if not bundles:
-            raise ValueError('No Silksong bundles found')
+            raise ValueError('No Addressables bundles found')
         for i, p in enumerate(bundles):
-            row = repack_bundle(p)
+            row = repack_bundle(p, profile['unity_short'])
             row['path'] = str(p.relative_to(data))
             rows.append(row)
             if (i + 1) % 100 == 0:

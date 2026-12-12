@@ -30,15 +30,28 @@ def resolve_input(path, work):
     return find_app(path)
 
 
+def profiles():
+    return sorted(p.parent.name for p in (ROOT / 'profiles').glob('*/manifest.json'))
+
+
+def load_profile(key):
+    return json.loads((ROOT / 'profiles' / key / 'manifest.json').read_text())
+
+
+def supported():
+    return '; '.join(f"{m['title']} {m['version']}" for m in map(load_profile, profiles()))
+
+
 def inspect(app, requested=None):
     app = app.resolve()
     for p in app.rglob('*'):
         if p.is_symlink() and not p.resolve().is_relative_to(app):
             raise ValueError('The game contains an external symlink; supply a self-contained Mac app.')
     info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
-    candidates = [requested] if requested else ['hollow-knight', 'silksong']
+    candidates = [requested] if requested else profiles()
+    rejected = []
     for key in candidates:
-        profile = json.loads((ROOT / 'profiles' / key / 'manifest.json').read_text())
+        profile = load_profile(key)
         if info.get('CFBundleExecutable') != profile['executable']:
             continue
         errors = []
@@ -54,8 +67,10 @@ def inspect(app, requested=None):
             p = managed / name
             if not p.is_file() or sha(p) != expected:
                 errors.append(name)
-        if errors:
-            raise ValueError('Unsupported or modified game build: ' + ', '.join(errors[:8]) +
-                             f'. This recipe requires {key} {profile["version"]}.')
-        return profile
-    raise ValueError('No matching game profile. Supported: GOG Mac Hollow Knight 1.5.12620 / Silksong 1.0.30000.')
+        if not errors:
+            return profile
+        rejected.append(f'{key} {profile["version"]}: ' + ', '.join(errors[:8]))
+    if rejected:
+        raise ValueError('Unsupported or modified game build (' + '; '.join(rejected) +
+                         '). Supported: ' + supported() + '.')
+    raise ValueError('No matching game profile. Supported: ' + supported() + '.')

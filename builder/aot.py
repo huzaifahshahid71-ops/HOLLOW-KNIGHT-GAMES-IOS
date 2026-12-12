@@ -6,7 +6,6 @@ import json
 import os
 import shutil
 import struct
-from xml.sax.saxutils import escape
 from .common import ROOT, run, write_json
 
 FLAGS = 'full,interp,nopagetrampolines,asmonly'
@@ -75,13 +74,23 @@ def build(app, source, work, profile, csc=None, jobs=2):
     changes = filter_core(original / 'UnityEngine.CoreModule.dll', filtered / 'UnityEngine.CoreModule.dll')
     write_json(aot / 'compiler-filter-report.json', changes)
     sources = sorted(original.glob('*.dll'))
-    if profile['id'] == 'hollow-knight':
+    if profile['input_bridge']:
         if not csc or not (csc / 'csc.exe').is_file():
-            raise ValueError('Hollow Knight requires --csc-directory (see README / fetch-tools command)')
+            raise ValueError('The keyboard input bridge requires --csc-directory (see README / fetch-tools command)')
         config = aot / 'host-mono.config'
-        frameworks = source / 'Contents/Frameworks'
+        # Load thinned, ad-hoc-signed copies: dlopen of the downloaded originals would trigger a
+        # Gatekeeper assessment of the whole (quarantined) game app and block the compiler.
+        frameworks = aot / 'host-natives'
+        frameworks.mkdir(exist_ok=True)
+        for lib in ['libmono-native.dylib', 'libMonoPosixHelper.dylib']:
+            if not (frameworks / lib).exists():
+                run(['lipo', source / 'Contents/Frameworks' / lib, '-thin', 'arm64', '-output', frameworks / lib])
+                run(['codesign', '-f', '-s', '-', frameworks / lib])
+        # Mono's config reader does not decode XML entities, so paths are written verbatim.
+        if any(c in str(frameworks) for c in '"<>'):
+            raise ValueError('The work path contains " < or >; choose a plain folder name')
         config.write_text('<configuration>' + ''.join(
-            f'<dllmap dll="{name}" target="{escape(str(frameworks / target), {chr(34): "&quot;"})}"/>'
+            f'<dllmap dll="{name}" target="{frameworks / target}"/>'
             for name, target in [('System.Native', 'libmono-native.dylib'), ('mono-native', 'libmono-native.dylib'),
                                  ('MonoPosixHelper', 'libMonoPosixHelper.dylib')]) + '</configuration>')
         bridge = aot / 'HKInputBridge.dll'
@@ -106,13 +115,11 @@ def build(app, source, work, profile, csc=None, jobs=2):
         target = destination / (name + '.dylib')
         flags = FLAGS
         if name == 'mscorlib.dll':
-            flags += POOLS
-            if profile['id'] == 'silksong':
-                flags += ',ngsharedvt-trampolines=32768,nftnptr-arg-trampolines=8192'
+            flags += POOLS + profile['mscorlib_extra_flags']
         run([host, runtime, '--aot=' + flags, staged], env=env, log=aot / (name + '.compile.log'))
         assembly = Path(str(staged) + '.s')
         extra = []
-        if name == 'mscorlib.dll' and profile['id'] == 'silksong':
+        if name == 'mscorlib.dll' and profile['type_bridge']:
             type_bridge(assembly)
             extra = [ROOT / 'native/type_dispatch.c']
         run(['xcrun', '--sdk', 'iphoneos', 'clang', '-target', 'arm64-apple-ios17.0', '-dynamiclib',

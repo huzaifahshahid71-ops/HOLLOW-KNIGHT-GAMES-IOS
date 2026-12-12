@@ -5,6 +5,24 @@
   "title": "Hollow Knight",
   "executable": "Hollow Knight",
   "bundle_id": "com.example.hollowknightport",
+  "family": "hollow-knight",
+  "unity_short": "6000.0.61f1",
+  "compression": "flat",
+  "input_bridge": true,
+  "type_bridge": false,
+  "mscorlib_extra_flags": "",
+  "import_aliases": [
+    [
+      "Frameworks/libmonobdwgc-2.0.dylib",
+      "_mmap",
+      "_smmp"
+    ],
+    [
+      "Frameworks/UnityPlayer.dylib",
+      "_dlsym",
+      "_HKsym"
+    ]
+  ],
   "managed_sha256": {
     "Accessibility.dll": "6375d359262ebd3a3bde4139df284f486c3db797637fd09be597e1450ba65f6b",
     "Assembly-CSharp-firstpass.dll": "150aad973ddfa380ae9f78f760a29fb59cb1034d569d1696f2fab46ab59d70cc",
