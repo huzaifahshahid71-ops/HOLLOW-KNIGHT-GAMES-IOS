@@ -574,15 +574,15 @@ static NSString *const SKRepoURL = @"https://github.com/huzaifahshahid71-ops/HOL
     [self note:@"github.com/huzaifahshahid71-ops/HOLLOW-KNIGHT-GAMES-IOS"];
     [self section:@"Game"];
     [self row:@"Hollow Knight: Silksong" detail:@"© Team Cherry. All game content, art, music and story belong to Team Cherry. This unofficial port is not made or endorsed by Team Cherry; it is built from your own copy of the game." control:nil];
-    [self section:@"Built with"];
-    [self row:@"macos-on-ios" detail:@"Mac-to-iOS converter and AppKit shim foundation by Ross Fisher (zorrobyte), MIT." control:nil];
-    [self row:@"Unity and Mono" detail:@"Game engine and runtime from the game's own files, © Unity Technologies and the Mono project." control:nil];
-    [self row:@"LiveContainer" detail:@"Runs this app on iPhone without an App Store install." control:nil];
-    [self row:@"UnityPy, LZ4, dnfile, Roslyn" detail:@"Asset compression and build tooling used by the builder." control:nil];
 }
+// Opens the repo in an in-app Safari sheet: LiveContainer can intercept openURL, so it is only the fallback.
 - (void)openRepo {
-    [UIApplication.sharedApplication openURL:[NSURL URLWithString:SKRepoURL] options:@{} completionHandler:^(BOOL ok) {
-        if (!ok) { UIPasteboard.generalPasteboard.string = SKRepoURL; [self alert:@"Link copied" message:@"Couldn't open Safari here, so the GitHub link was copied. Paste it into your browser."]; }
+    NSURL *url = [NSURL URLWithString:SKRepoURL];
+    dlopen("/System/Library/Frameworks/SafariServices.framework/SafariServices", RTLD_LAZY);
+    Class safari = NSClassFromString(@"SFSafariViewController");
+    if (safari) { UIViewController *vc = [[safari alloc] initWithURL:url]; vc.modalPresentationStyle = UIModalPresentationFullScreen; [self presentViewController:vc animated:YES completion:nil]; return; }
+    [UIApplication.sharedApplication openURL:url options:@{} completionHandler:^(BOOL ok) {
+        if (!ok) { UIPasteboard.generalPasteboard.string = SKRepoURL; [self alert:@"Link copied" message:@"Couldn't open the browser here, so the GitHub link was copied. Paste it into Safari."]; }
     }];
 }
 - (void)importSlot:(UIButton *)b {
