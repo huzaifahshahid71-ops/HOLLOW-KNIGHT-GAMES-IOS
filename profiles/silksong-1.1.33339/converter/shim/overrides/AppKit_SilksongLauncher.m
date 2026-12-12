@@ -166,6 +166,7 @@ extern UIView *SKMakeLayoutEditor(CGRect frame, void (^done)(void)) __attribute_
     [self.menu addArrangedSubview:[self menuButton:@"SETTINGS" size:21 action:@selector(openSettings)]];
     [self.menu addArrangedSubview:[self menuButton:@"CONTROLLER" size:21 action:@selector(openController)]];
     [self.menu addArrangedSubview:[self menuButton:@"SAVES" size:21 action:@selector(openSaves)]];
+    [self.menu addArrangedSubview:[self menuButton:@"CREDITS" size:21 action:@selector(openCredits)]];
 
     UILabel *footer = [UILabel new];
     NSString *version = NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"] ?: @"";
@@ -317,6 +318,7 @@ extern UIView *SKMakeLayoutEditor(CGRect frame, void (^done)(void)) __attribute_
     if ([page isEqualToString:@"settings"]) [self openSettings];
     else if ([page isEqualToString:@"controller"]) [self openController];
     else if ([page isEqualToString:@"saves"]) [self openSaves];
+    else if ([page isEqualToString:@"credits"]) [self openCredits];
     [self.view layoutIfNeeded];
     [(UIScrollView *)self.body.superview setContentOffset:offset];
 }
@@ -347,7 +349,7 @@ extern UIView *SKMakeLayoutEditor(CGRect frame, void (^done)(void)) __attribute_
     [labels setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
     [control setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
     [control setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[labels, control]];
+    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:control ? @[labels, control] : @[labels]];
     row.alignment = UIStackViewAlignmentCenter; row.spacing = 14;
     row.layoutMargins = UIEdgeInsetsMake(10, 14, 10, 14); row.layoutMarginsRelativeArrangement = YES;
     row.backgroundColor = [UIColor colorWithWhite:1 alpha:.06]; row.layer.cornerRadius = 12;
@@ -563,6 +565,25 @@ extern UIView *SKMakeLayoutEditor(CGRect frame, void (^done)(void)) __attribute_
     NSString *backups = [SKSaveDir() stringByAppendingPathComponent:@"LauncherBackups"];
     NSUInteger count = [NSFileManager.defaultManager contentsOfDirectoryAtPath:backups error:nil].count;
     if (count) [self row:@"Backups" detail:[NSString stringWithFormat:@"%lu older save file%@ kept from replaced or deleted slots.", (unsigned long)count, count == 1 ? @"" : @"s"] control:[self pill:@"Export" action:@selector(exportBackups:) tag:0]];
+}
+static NSString *const SKRepoURL = @"https://github.com/huzaifahshahid71-ops/HOLLOW-KNIGHT-GAMES-IOS";
+- (void)openCredits {
+    [self openSheet:@"Credits"]; self.page = @"credits";
+    [self section:@"iOS port"];
+    [self row:@"HOLLOW KNIGHT GAMES IOS" detail:@"Open-source builder that made this app, by huzaifahshahid71-ops. Source, updates and issue reports on GitHub." control:[self pill:@"GitHub" action:@selector(openRepo) tag:0]];
+    [self note:@"github.com/huzaifahshahid71-ops/HOLLOW-KNIGHT-GAMES-IOS"];
+    [self section:@"Game"];
+    [self row:@"Hollow Knight: Silksong" detail:@"© Team Cherry. All game content, art, music and story belong to Team Cherry. This unofficial port is not made or endorsed by Team Cherry; it is built from your own copy of the game." control:nil];
+    [self section:@"Built with"];
+    [self row:@"macos-on-ios" detail:@"Mac-to-iOS converter and AppKit shim foundation by Ross Fisher (zorrobyte), MIT." control:nil];
+    [self row:@"Unity and Mono" detail:@"Game engine and runtime from the game's own files, © Unity Technologies and the Mono project." control:nil];
+    [self row:@"LiveContainer" detail:@"Runs this app on iPhone without an App Store install." control:nil];
+    [self row:@"UnityPy, LZ4, dnfile, Roslyn" detail:@"Asset compression and build tooling used by the builder." control:nil];
+}
+- (void)openRepo {
+    [UIApplication.sharedApplication openURL:[NSURL URLWithString:SKRepoURL] options:@{} completionHandler:^(BOOL ok) {
+        if (!ok) { UIPasteboard.generalPasteboard.string = SKRepoURL; [self alert:@"Link copied" message:@"Couldn't open Safari here, so the GitHub link was copied. Paste it into your browser."]; }
+    }];
 }
 - (void)importSlot:(UIButton *)b {
     self.importSlot = b.tag;
