@@ -66,6 +66,14 @@ The same command resumes completed stages after interruption. If a compiler or c
 - Hollow Knight: loose level/assets/texture streams are packed into `data.unity3d` with 128 KiB LZ4HC blocks; audio/video `.resource` files stay external.
 - Silksong: every original bundle is recompressed with LZ4HC. Catalogs and non-bundle files stay in place. The slow full-LZMA experiment is deliberately excluded.
 - Every decompressed archive node is SHA-256 checked before replacing the converted copy. No texture downscaling, audio transcoding or content trimming is performed.
+
+### Older iPhones: `--astc 6x6`
+
+The Mac games use BC (BC7/DXT) textures, which some iPhone GPUs cannot sample. `--astc 6x6` converts every BC texture to ASTC after the lossless step:
+
+- Size, mip levels and colour space are kept; only the GPU format changes. 6x6 uses less than half the texture memory of BC7, which also helps 4–6 GB phones. `4x4` (best quality, same memory as BC7) and `8x8` (smallest) are available too.
+- ASTC is **lossy**. Each texture is decoded again and compared with the original. Textures that fall below 35 dB PSNR at 6x6 are redone at 4x4, and the build stops if any texture falls below 25 dB. Every other object must keep its exact bytes. Results go to `astc-report.json` in the work folder.
+- ASTC works on every supported iPhone, so one ASTC build covers both old and new phones. Use a separate work folder from your BC build, for example `--work "$HOME/Downloads/Silksong-iOS-build-astc" --astc 6x6`. Currently for Silksong 1.1.33339 bundles and loose assets; Hollow Knight's packed `data.unity3d` is not converted yet.
 - Prior measured private builds: HK roughly **1.18 GB IPA / 1.54 GB installed**; Silksong **2.41 GB IPA / 2.93 GB installed** with the expanded native helpers. These are reference measurements, not guaranteed output sizes.
 - This repository includes generated HK control artwork and generated Silksong utility icons. Silksong's remaining default controls use original vector fallback symbols, rather than redistributing sprites from the community APK. You can provide your own PNGs using `--controls "/path/to/icons"`; see [artwork](docs/ARTWORK.md).
 - The default app icon is recovered from your supplied Mac copy. Use `--icon "/path/to/your-icon.png"` to replace it.

@@ -87,6 +87,8 @@ def build(args):
                 'source_native_hashes': profile['native_sha256'], 'builder_version': 1,
                 'icon': str(args.icon) if args.icon else None,
                 'controls': str(args.controls) if args.controls else None}
+    if args.astc:
+        identity['astc'] = args.astc
     if state_path.exists():
         state = json.loads(state_path.read_text())
         if state['input'] != identity:
@@ -135,6 +137,11 @@ def build(args):
     step('native companions', lambda: build_aot(app, source, work, profile, csc, args.jobs))
     from .compression import compress
     step('lossless compression', lambda: compress(app / 'Mac/Contents/Resources/Data', profile, work / 'compression-report.json'))
+    if args.astc:
+        from .astc import convert as astc
+        # Lossy and optional: for iPhone GPUs without BC texture support, and less texture memory.
+        step('astc textures', lambda: astc(app / 'Mac/Contents/Resources/Data', profile, int(args.astc.split('x')[0]),
+                                           work / 'astc-report.json'))
     def configure():
         controls = app / 'SilksongControls'
         controls.mkdir(exist_ok=True)
@@ -185,6 +192,8 @@ def main():
     command.add_argument('--controls', type=Path, help='Optional folder of your own control PNGs')
     command.add_argument('--csc-directory', type=Path)
     command.add_argument('--tool-cache', type=Path, default=Path.home() / 'Library/Caches/hollow-ios-builder')
+    command.add_argument('--astc', choices=['4x4', '6x6', '8x8'],
+                         help='Convert BC textures to ASTC for older iPhones (lossy; 6x6 recommended)')
     command.add_argument('--jobs', type=int, choices=range(1, 5), default=2)
     args = parser.parse_args()
     try:
